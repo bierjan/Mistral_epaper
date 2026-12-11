@@ -12,7 +12,9 @@ from PIL import Image
 from inky.auto import auto as auto_display
 
 try:
-    from gpiozero import Button
+    from gpiozero import Button, Device
+    from gpiozero.pins.gpiod import GPIODChipFactory
+    Device.pin_factory = GPIODChipFactory(chip="gpiochip0")
     BUTTON_PINS = {"A": 5, "B": 6, "C": 13, "D": 19}  # Inky Impression 4.0
 except ImportError:  # no gpiozero -> buttons disabled, scheduled refresh only
     Button = None
@@ -148,15 +150,18 @@ def main():
     frame = Frame(display)
 
     if Button is not None:
-        buttons = {
-            name: Button(pin, pull_up=True, bounce_time=0.2)
-            for name, pin in BUTTON_PINS.items()
-        }
-        buttons["A"].when_pressed = frame.on_button_a
-        buttons["B"].when_pressed = frame.on_button_b
-        buttons["C"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["C"])
-        buttons["D"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["D"])
-        log.info("buttons armed: A=new, B=previous, C=older than 2y, D=older than 4y")
+        try:
+            buttons = {
+                name: Button(pin, pull_up=True, bounce_time=0.2)
+                for name, pin in BUTTON_PINS.items()
+            }
+            buttons["A"].when_pressed = frame.on_button_a
+            buttons["B"].when_pressed = frame.on_button_b
+            buttons["C"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["C"])
+            buttons["D"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["D"])
+            log.info("buttons armed: A=new, B=previous, C=older than 2y, D=older than 4y")
+        except Exception:
+            log.exception("button setup failed; continuing without buttons")
 
     while True:
         target = next_run(datetime.datetime.now())
