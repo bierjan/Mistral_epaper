@@ -149,13 +149,17 @@ def main():
 
     if gpiod is not None:
         try:
-            chip = gpiod.Chip("/dev/gpiochip0")
-            lines = {}
-            for name, pin in BUTTON_PINS.items():
-                line = chip.get_line(pin)
-                line.request(consumer="photoframe", type=gpiod.LINE_REQ_DIR_IN,
-                             flags=gpiod.LINE_REQ_FLAG_BIAS_PULL_UP)
-                lines[name] = line
+            from gpiod.line import Bias, Direction
+            req = gpiod.request_lines(
+                "/dev/gpiochip0",
+                consumer="photoframe",
+                config={
+                    pin: gpiod.LineSettings(
+                        direction=Direction.INPUT, bias=Bias.PULL_UP
+                    )
+                    for pin in BUTTON_PINS.values()
+                },
+            )
             handlers = {
                 "A": frame.on_button_a,
                 "B": frame.on_button_b,
@@ -165,18 +169,17 @@ def main():
             stop = threading.Event()
 
             def poll():
-                last = {n: 1 for n in lines}
+                last = {p: 1 for p in BUTTON_PINS.values()}
                 while not stop.is_set():
-                    for name, line in lines.items():
-                        v = line.get_value()
-                        if v == 0 and last[name] == 1:  # falling edge = pressed
+                    for name, pin in BUTTON_PINS.items():
+                        v = req.get_value(pin)
+                        if v == 0 and last[pin] == 1:  # falling edge = pressed
                             log.info("button %s pressed", name)
                             threading.Thread(target=handlers[name], daemon=True).start()
-                        last[name] = v
+                        last[pin] = v
                     time.sleep(0.05)
 
-            t = threading.Thread(target=poll, daemon=True)
-            t.start()
+            threading.Thread(target=poll, daemon=True).start()
             log.info("buttons armed: A=new, B=previous, C=older than 2y, D=older than 4y")
         except Exception:
             log.exception("button setup failed; continuing without buttons")
