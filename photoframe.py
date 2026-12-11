@@ -7,6 +7,7 @@ import random
 import threading
 import time
 from datetime import datetime as dt
+from functools import lru_cache
 
 from PIL import Image
 from inky.auto import auto as auto_display
@@ -31,6 +32,7 @@ logging.basicConfig(
 log = logging.getLogger("photoframe")
 
 
+@lru_cache(maxsize=4096)
 def photo_time(path):
     try:
         with Image.open(path) as im:
