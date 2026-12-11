@@ -4,5 +4,5 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/home/pi/Mistral_epaper/sync-photos.sh
+ExecStart=%h/Mistral_epaper/sync-photos.sh
 User=pi

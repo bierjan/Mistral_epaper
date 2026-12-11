@@ -3,7 +3,7 @@ Description=E-paper photo frame
 After=network-online.target
 
 [Service]
-ExecStart=/home/pi/Mistral_epaper/venv/bin/python /home/pi/Mistral_epaper/photoframe.py
+ExecStart=%h/Mistral_epaper/venv/bin/python %h/Mistral_epaper/photoframe.py
 Restart=always
 User=pi
 
