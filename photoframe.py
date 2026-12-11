@@ -12,10 +12,10 @@ from PIL import Image
 from inky.auto import auto as auto_display
 
 try:
-    from gpiozero import Button  # uses the lgpio pin factory (rpi-lgpio) by default
+    import gpiod
     BUTTON_PINS = {"A": 5, "B": 6, "C": 16, "D": 24}  # Inky Impression 4.0
-except ImportError:  # no gpiozero -> buttons disabled, scheduled refresh only
-    Button = None
+except ImportError:  # no gpiod -> buttons disabled, scheduled refresh only
+    gpiod = None
     BUTTON_PINS = {}
 
 PHOTO_DIR = os.environ.get("PHOTO_DIR", os.path.expanduser("~/photos"))
@@ -147,16 +147,36 @@ def main():
 
     frame = Frame(display)
 
-    if Button is not None:
+    if gpiod is not None:
         try:
-            buttons = {
-                name: Button(pin, pull_up=True, bounce_time=0.2)
-                for name, pin in BUTTON_PINS.items()
+            chip = gpiod.Chip("gpiochip0")
+            lines = {}
+            for name, pin in BUTTON_PINS.items():
+                line = chip.get_line(pin)
+                line.request(consumer="photoframe", type=gpiod.LINE_REQ_DIR_IN,
+                             flags=gpiod.LINE_REQ_FLAG_BIAS_PULL_UP)
+                lines[name] = line
+            handlers = {
+                "A": frame.on_button_a,
+                "B": frame.on_button_b,
+                "C": lambda: frame.on_button_cd(OLDER_THAN["C"]),
+                "D": lambda: frame.on_button_cd(OLDER_THAN["D"]),
             }
-            buttons["A"].when_pressed = frame.on_button_a
-            buttons["B"].when_pressed = frame.on_button_b
-            buttons["C"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["C"])
-            buttons["D"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["D"])
+            stop = threading.Event()
+
+            def poll():
+                last = {n: 1 for n in lines}
+                while not stop.is_set():
+                    for name, line in lines.items():
+                        v = line.get_value()
+                        if v == 0 and last[name] == 1:  # falling edge = pressed
+                            log.info("button %s pressed", name)
+                            threading.Thread(target=handlers[name], daemon=True).start()
+                        last[name] = v
+                    time.sleep(0.05)
+
+            t = threading.Thread(target=poll, daemon=True)
+            t.start()
             log.info("buttons armed: A=new, B=previous, C=older than 2y, D=older than 4y")
         except Exception:
             log.exception("button setup failed; continuing without buttons")
