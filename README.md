@@ -66,6 +66,15 @@ All settings are constants at the top of `photoframe.py`:
 - `RECENT_MEMORY` — how many previously shown photos are excluded from the
   next pick
 
+## Buttons (Inky Impression 4.0: A=GPIO5, B=GPIO6, C=GPIO13, D=GPIO19)
+
+- **A** — show a new photo (same recency-weighted random pick as the schedule)
+- **B** — go back to the previous photo
+- **C** — show a new photo older than 2 years (falls back to any photo)
+- **D** — show a new photo older than 4 years (falls back to any photo)
+
+The scheduled refresh (00:00 and 12:00) behaves like button A.
+
 Photo age uses the EXIF `DateTimeOriginal` when available, falling back to
 file mtime. `sync-photos.sh` can be pointed at a single album with
 `gphotos:album/<album-id>`.

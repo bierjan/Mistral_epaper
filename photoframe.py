@@ -4,17 +4,26 @@ import glob
 import logging
 import os
 import random
+import threading
 import time
 from datetime import datetime as dt
 
 from PIL import Image
 from inky.auto import auto as auto_display
 
+try:
+    from gpiozero import Button
+    BUTTON_PINS = {"A": 5, "B": 6, "C": 13, "D": 19}  # Inky Impression 4.0
+except ImportError:  # no gpiozero -> buttons disabled, scheduled refresh only
+    Button = None
+    BUTTON_PINS = {}
+
 PHOTO_DIR = os.environ.get("PHOTO_DIR", os.path.expanduser("~/photos"))
 HALF_LIFE_DAYS = 30
 SCHEDULE_HOURS = (0, 12)
 WIDTH, HEIGHT = 640, 400
 RECENT_MEMORY = 5
+OLDER_THAN = {"C": 2 * 365.25 * 86400, "D": 4 * 365.25 * 86400}  # seconds
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
@@ -43,9 +52,14 @@ def list_photos():
     return files
 
 
-def weighted_pick(paths, exclude):
+def weighted_pick(paths, exclude, max_age=None):
     now = time.time()
-    candidates = [p for p in paths if p not in exclude] or paths
+    candidates = [p for p in paths if p not in exclude]
+    if max_age is not None:
+        old = [p for p in candidates if now - photo_time(p) >= max_age]
+        candidates = old or candidates  # fall back to any photo if none old enough
+    if not candidates:
+        candidates = list(paths)
     weights = [
         0.5 ** ((now - photo_time(p)) / 86400 / HALF_LIFE_DAYS)
         for p in candidates
@@ -64,37 +78,65 @@ def next_run(now):
     return min(todays) + datetime.timedelta(days=1)
 
 
-def show_photo(display, recent):
-    photos = list_photos()
-    if not photos:
-        log.warning("no photos found in %s", PHOTO_DIR)
-        return
-    path = weighted_pick(photos, set(recent))
-    recent.append(path)
-    del recent[:-RECENT_MEMORY]
-    log.info("displaying %s", path)
-    with Image.open(path) as im:
-        img = im.convert("RGB").resize((WIDTH, HEIGHT))
-    # Quantize ourselves to the board's 7-color palette; works around the
-    # inky library "empty palette" ValueError with newer Pillow versions.
-    palette = getattr(display, "SATURATED_PALETTE", None) or [
-        (0, 0, 0), (255, 255, 255), (255, 0, 0), (255, 255, 0),
-        (0, 0, 255), (0, 255, 0), (255, 128, 0),
-    ]
-    flat = []
-    for entry in palette:
-        flat.extend(entry if isinstance(entry, (list, tuple)) else [entry])
-    flat = (flat + [0] * 768)[:768]
-    pal = Image.new("P", (1, 1))
-    pal.putpalette(flat)
-    img = img.quantize(palette=pal, dither=Image.FLOYDSTEINBERG)
-    display.set_image(img)
-    display.show()
+class Frame:
+    def __init__(self, display):
+        self.display = display
+        self.lock = threading.Lock()
+        self.history = []       # stack of shown photos (for button B)
+        self.recent = []        # last N shown (avoid immediate repeats)
+
+    def _render(self, img):
+        palette = getattr(self.display, "SATURATED_PALETTE", None) or [
+            (0, 0, 0), (255, 255, 255), (255, 0, 0), (255, 255, 0),
+            (0, 0, 255), (0, 255, 0), (255, 128, 0),
+        ]
+        flat = []
+        for entry in palette:
+            flat.extend(entry if isinstance(entry, (list, tuple)) else [entry])
+        flat = (flat + [0] * 768)[:768]
+        pal = Image.new("P", (1, 1))
+        pal.putpalette(flat)
+        img = img.quantize(palette=pal, dither=Image.FLOYDSTEINBERG)
+        self.display.set_image(img)
+        self.display.show()
+
+    def show(self, path):
+        with self.lock:
+            try:
+                log.info("displaying %s", path)
+                with Image.open(path) as im:
+                    img = im.convert("RGB").resize((WIDTH, HEIGHT))
+                self._render(img)
+                self.history.append(path)
+                del self.history[:-50]
+                self.recent.append(path)
+                del self.recent[:-RECENT_MEMORY]
+            except Exception:
+                log.exception("display failed")
+
+    # button handlers
+    def on_button_a(self):
+        photos = list_photos()
+        if not photos:
+            return log.warning("no photos found in %s", PHOTO_DIR)
+        self.show(weighted_pick(photos, set(self.recent)))
+
+    def on_button_b(self):
+        if len(self.history) > 1:
+            self.history.pop()  # current
+            self.show(self.history[-1])
+        else:
+            log.info("no previous image")
+
+    def on_button_cd(self, max_age):
+        photos = list_photos()
+        if not photos:
+            return log.warning("no photos found in %s", PHOTO_DIR)
+        self.show(weighted_pick(photos, set(self.recent), max_age=max_age))
 
 
 def main():
-    display = auto_display()  # detects the Inky Impression 4.0 (640x400, 7-color)
-    # ensure the board palette is populated (inky bug workaround)
+    display = auto_display()  # Inky Impression 4.0 (640x400, 7-color)
     if not getattr(display, "palette", None):
         sat = getattr(display, "SATURATED_PALETTE", [])
         flat = []
@@ -102,16 +144,26 @@ def main():
             flat.extend(entry if isinstance(entry, (list, tuple)) else [entry])
         display.palette = (flat + [0] * 768)[:768]
     log.info("display: %dx%d", display.width, display.height)
-    recent = []
+
+    frame = Frame(display)
+
+    if Button is not None:
+        buttons = {
+            name: Button(pin, pull_up=True, bounce_time=0.2)
+            for name, pin in BUTTON_PINS.items()
+        }
+        buttons["A"].when_pressed = frame.on_button_a
+        buttons["B"].when_pressed = frame.on_button_b
+        buttons["C"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["C"])
+        buttons["D"].when_pressed = lambda: frame.on_button_cd(OLDER_THAN["D"])
+        log.info("buttons armed: A=new, B=previous, C=older than 2y, D=older than 4y")
+
     while True:
         target = next_run(datetime.datetime.now())
         delay = (target - datetime.datetime.now()).total_seconds()
-        log.info("next refresh at %s (in %.0f s)", target, delay)
+        log.info("next scheduled refresh at %s (in %.0f s)", target, delay)
         time.sleep(max(0, delay))
-        try:
-            show_photo(display, recent)
-        except Exception:
-            log.exception("display failed")
+        frame.on_button_a()  # scheduled refresh = same as button A
 
 
 if __name__ == "__main__":
