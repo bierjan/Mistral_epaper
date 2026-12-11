@@ -6,6 +6,7 @@ After=network-online.target
 ExecStart=/home/dkernkam/Mistral_epaper/venv/bin/python /home/dkernkam/Mistral_epaper/photoframe.py
 Restart=always
 User=dkernkam
+Environment=HOME=/home/dkernkam
 
 [Install]
 WantedBy=multi-user.target
