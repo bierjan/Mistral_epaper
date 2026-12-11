@@ -12,10 +12,8 @@ from PIL import Image
 from inky.auto import auto as auto_display
 
 try:
-    from gpiozero import Button, Device
-    from gpiozero.pins.gpiod import GPIODChipFactory
-    Device.pin_factory = GPIODChipFactory(chip="gpiochip0")
-    BUTTON_PINS = {"A": 5, "B": 6, "C": 13, "D": 19}  # Inky Impression 4.0
+    from gpiozero import Button  # uses the lgpio pin factory (rpi-lgpio) by default
+    BUTTON_PINS = {"A": 5, "B": 6, "C": 16, "D": 24}  # Inky Impression 4.0
 except ImportError:  # no gpiozero -> buttons disabled, scheduled refresh only
     Button = None
     BUTTON_PINS = {}

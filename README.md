@@ -66,7 +66,7 @@ All settings are constants at the top of `photoframe.py`:
 - `RECENT_MEMORY` — how many previously shown photos are excluded from the
   next pick
 
-## Buttons (Inky Impression 4.0: A=GPIO5, B=GPIO6, C=GPIO13, D=GPIO19)
+## Buttons (Inky Impression 4.0: A=GPIO5, B=GPIO6, C=GPIO16, D=GPIO24)
 
 - **A** — show a new photo (same recency-weighted random pick as the schedule)
 - **B** — go back to the previous photo
