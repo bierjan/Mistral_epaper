@@ -1,6 +1,6 @@
 [Unit]
 Description=E-paper photo frame
-After=network-online.target mnt-protondrive.mount
+After=network-online.target
 
 [Service]
 ExecStart=/home/pi/Mistral_epaper/venv/bin/python /home/pi/Mistral_epaper/photoframe.py
