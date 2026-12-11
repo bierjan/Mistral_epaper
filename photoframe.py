@@ -149,7 +149,7 @@ def main():
 
     if gpiod is not None:
         try:
-            chip = gpiod.Chip("gpiochip0")
+            chip = gpiod.Chip("/dev/gpiochip0")
             lines = {}
             for name, pin in BUTTON_PINS.items():
                 line = chip.get_line(pin)
