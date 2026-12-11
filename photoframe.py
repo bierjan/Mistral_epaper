@@ -149,7 +149,7 @@ def main():
 
     if gpiod is not None:
         try:
-            from gpiod.line import Bias, Direction
+            from gpiod.line import Bias, Direction, Value
             req = gpiod.request_lines(
                 "/dev/gpiochip0",
                 consumer="photoframe",
@@ -173,11 +173,11 @@ def main():
                 while not stop.is_set():
                     try:
                         for name, pin in BUTTON_PINS.items():
-                            v = int(req.get_value(pin))
-                            if v == 0 and last[pin] == 1:  # falling edge = pressed
+                            v = req.get_value(pin)
+                            if v == Value.INACTIVE and last[pin] == 1:  # falling edge = pressed
                                 log.info("button %s pressed", name)
                                 threading.Thread(target=handlers[name], daemon=True).start()
-                            last[pin] = v
+                            last[pin] = 1 if v == Value.ACTIVE else 0
                     except Exception:
                         log.exception("button poll error")
                         time.sleep(1)
