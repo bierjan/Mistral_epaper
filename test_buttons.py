@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""Raw button test: prints pin states and reports changes. Ctrl-C to quit."""
+"""Scan all GPIO header pins; print which go low when pressed. Ctrl-C to quit."""
 import time
 
 import lgpio
 
-PINS = [("A", 5), ("B", 6), ("C", 13), ("D", 19)]
+HEADER_PINS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
 
 h = lgpio.gpiochip_open(0)
-for name, pin in PINS:
-    lgpio.gpio_claim_input(h, pin, lgpio.SET_PULL_UP)
+claimed = []
+for pin in HEADER_PINS:
+    try:
+        lgpio.gpio_claim_input(h, pin, lgpio.SET_PULL_UP)
+        claimed.append(pin)
+    except lgpio.error:
+        pass
 
-print("idle:", {n: lgpio.gpio_read(h, p) for n, p in PINS})
+print("claimed pins:", claimed)
+print("idle:", {p: lgpio.gpio_read(h, p) for p in claimed})
 print("press buttons... (Ctrl-C to quit)")
 try:
     while True:
-        vals = {n: lgpio.gpio_read(h, p) for n, p in PINS}
-        if any(v == 0 for v in vals.values()):
-            print("pressed:", {n: v for n, v in vals.items() if v == 0})
+        low = [p for p in claimed if lgpio.gpio_read(h, p) == 0]
+        if low:
+            print("LOW pins:", low)
         time.sleep(0.05)
 except KeyboardInterrupt:
     pass
