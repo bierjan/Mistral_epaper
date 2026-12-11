@@ -10,7 +10,7 @@ from datetime import datetime as dt
 from PIL import Image
 from inky.auto import auto as auto_display
 
-PHOTO_DIR = os.environ.get("PHOTO_DIR", "/home/pi/photos")
+PHOTO_DIR = os.environ.get("PHOTO_DIR", os.path.expanduser("~/photos"))
 HALF_LIFE_DAYS = 30
 SCHEDULE_HOURS = (0, 12)
 WIDTH, HEIGHT = 640, 400

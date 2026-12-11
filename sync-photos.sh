@@ -3,7 +3,7 @@
 # Run hourly via sync-photos.timer, or manually: ./sync-photos.sh
 set -euo pipefail
 
-DEST="${PHOTO_DIR:-/home/pi/photos}"
+DEST="${PHOTO_DIR:-$HOME/photos}"
 mkdir -p "$DEST"
 
 # media/by-month keeps the original year/month folder structure.
