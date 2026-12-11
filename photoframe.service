@@ -1,0 +1,11 @@
+[Unit]
+Description=E-paper photo frame
+After=network-online.target mnt-protondrive.mount
+
+[Service]
+ExecStart=/usr/bin/python3 /home/pi/photoframe/photoframe.py
+Restart=always
+User=pi
+
+[Install]
+WantedBy=multi-user.target
