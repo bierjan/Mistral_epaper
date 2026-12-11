@@ -171,12 +171,16 @@ def main():
             def poll():
                 last = {p: 1 for p in BUTTON_PINS.values()}
                 while not stop.is_set():
-                    for name, pin in BUTTON_PINS.items():
-                        v = req.get_value(pin)
-                        if v == 0 and last[pin] == 1:  # falling edge = pressed
-                            log.info("button %s pressed", name)
-                            threading.Thread(target=handlers[name], daemon=True).start()
-                        last[pin] = v
+                    try:
+                        for name, pin in BUTTON_PINS.items():
+                            v = int(req.get_value(pin))
+                            if v == 0 and last[pin] == 1:  # falling edge = pressed
+                                log.info("button %s pressed", name)
+                                threading.Thread(target=handlers[name], daemon=True).start()
+                            last[pin] = v
+                    except Exception:
+                        log.exception("button poll error")
+                        time.sleep(1)
                     time.sleep(0.05)
 
             threading.Thread(target=poll, daemon=True).start()
