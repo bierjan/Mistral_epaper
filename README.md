@@ -1,17 +1,17 @@
 # photoframe
 
-Raspberry Pi Zero W + Waveshare 4.01inch e-Paper HAT (F) (640x400, ACeP
-7-color) showing photos from a Proton Drive backup. Photos are picked with an
-exponential-decay weight so recent photos are shown more often, and the
-display refreshes at 00:00 and 12:00.
+Raspberry Pi Zero W + Pimoroni Inky Impression 4.0" e-paper display
+(640x400, 7-color ACeP) showing photos from a Proton Drive backup. Photos
+are picked with an exponential-decay weight so recent photos are shown more
+often, and the display refreshes at 00:00 and 12:00.
 
 ## Setup on the Pi
 
 ```bash
 sudo apt update
 sudo apt install -y python3-pip python3-venv fuse git
-pip3 install -r requirements.txt
-sudo raspi-config   # Interface Options -> SPI -> Enable, then reboot
+pip3 install -r requirements.txt   # installs Pillow + inky
+sudo raspi-config nonint do_spi 0   # enable SPI, then reboot
 ```
 
 Mount Proton Drive (official CLI):
@@ -45,7 +45,7 @@ file mtime.
 
 ## Notes
 
-- The 4.01inch panel has no partial refresh and a full refresh takes ~15-30 s;
-  keep refreshes minutes apart, not seconds.
-- The image persists with zero display power between refreshes; `epd.sleep()`
-  puts the panel in deep sleep when the service stops.
+- The 4.0" Inky Impression panel has no partial refresh and a full refresh
+  takes ~15-30 s; keep refreshes minutes apart, not seconds.
+- The image persists with zero display power between refreshes, so the
+  service can safely sleep between scheduled updates.

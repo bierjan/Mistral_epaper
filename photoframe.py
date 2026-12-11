@@ -8,30 +8,18 @@ import time
 from datetime import datetime as dt
 
 from PIL import Image
-from waveshare_epd import epd4in01f
+from inky.auto import auto as auto_display
 
 PHOTO_DIR = "/mnt/protondrive/Photos"
 HALF_LIFE_DAYS = 30
 SCHEDULE_HOURS = (0, 12)
 WIDTH, HEIGHT = 640, 400
 RECENT_MEMORY = 5
-PALETTE = [
-    (0, 0, 0),
-    (255, 255, 255),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 0, 0),
-    (255, 255, 0),
-    (255, 128, 0),
-]
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
 )
 log = logging.getLogger("photoframe")
-
-palette_image = Image.new("P", (1, 1))
-palette_image.putpalette([c for rgb in PALETTE for c in rgb] + [0] * 744)
 
 
 def photo_time(path):
@@ -76,7 +64,7 @@ def next_run(now):
     return min(todays) + datetime.timedelta(days=1)
 
 
-def show_photo(epd, recent):
+def show_photo(display, recent):
     photos = list_photos()
     if not photos:
         log.warning("no photos found in %s", PHOTO_DIR)
@@ -87,28 +75,24 @@ def show_photo(epd, recent):
     log.info("displaying %s", path)
     with Image.open(path) as im:
         img = im.convert("RGB").resize((WIDTH, HEIGHT))
-    img = img.quantize(
-        palette=palette_image, dither=Image.FLOYDSTEINBERG
-    ).convert("RGB")
-    epd.display(epd.getbuffer(img))
+    # the inky library quantizes to the 7-color palette itself
+    display.set_image(img)
+    display.show()
 
 
 def main():
-    epd = epd4in01f.EPD()
-    epd.init()
+    display = auto_display()  # detects the Inky Impression 4.0 (640x400, 7-color)
+    log.info("display: %dx%d", display.width, display.height)
     recent = []
-    try:
-        while True:
-            target = next_run(datetime.datetime.now())
-            delay = (target - datetime.datetime.now()).total_seconds()
-            log.info("next refresh at %s (in %.0f s)", target, delay)
-            time.sleep(max(0, delay))
-            try:
-                show_photo(epd, recent)
-            except Exception:
-                log.exception("display failed")
-    finally:
-        epd.sleep()
+    while True:
+        target = next_run(datetime.datetime.now())
+        delay = (target - datetime.datetime.now()).total_seconds()
+        log.info("next refresh at %s (in %.0f s)", target, delay)
+        time.sleep(max(0, delay))
+        try:
+            show_photo(display, recent)
+        except Exception:
+            log.exception("display failed")
 
 
 if __name__ == "__main__":
