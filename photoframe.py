@@ -75,13 +75,32 @@ def show_photo(display, recent):
     log.info("displaying %s", path)
     with Image.open(path) as im:
         img = im.convert("RGB").resize((WIDTH, HEIGHT))
-    # the inky library quantizes to the 7-color palette itself
+    # Quantize ourselves to the board's 7-color palette; works around the
+    # inky library "empty palette" ValueError with newer Pillow versions.
+    palette = getattr(display, "SATURATED_PALETTE", None) or [
+        (0, 0, 0), (255, 255, 255), (255, 0, 0), (255, 255, 0),
+        (0, 0, 255), (0, 255, 0), (255, 128, 0),
+    ]
+    flat = []
+    for entry in palette:
+        flat.extend(entry if isinstance(entry, (list, tuple)) else [entry])
+    flat = (flat + [0] * 768)[:768]
+    pal = Image.new("P", (1, 1))
+    pal.putpalette(flat)
+    img = img.quantize(palette=pal, dither=Image.FLOYDSTEINBERG)
     display.set_image(img)
     display.show()
 
 
 def main():
     display = auto_display()  # detects the Inky Impression 4.0 (640x400, 7-color)
+    # ensure the board palette is populated (inky bug workaround)
+    if not getattr(display, "palette", None):
+        sat = getattr(display, "SATURATED_PALETTE", [])
+        flat = []
+        for entry in sat:
+            flat.extend(entry if isinstance(entry, (list, tuple)) else [entry])
+        display.palette = (flat + [0] * 768)[:768]
     log.info("display: %dx%d", display.width, display.height)
     recent = []
     while True:
