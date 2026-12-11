@@ -190,6 +190,12 @@ def main():
         except Exception:
             log.exception("button setup failed; continuing without buttons")
 
+    # warm the photo-time cache in the background so button presses are instant
+    threading.Thread(
+        target=lambda: [photo_time(p) for p in list_photos()],
+        daemon=True,
+    ).start()
+
     while True:
         target = next_run(datetime.datetime.now())
         delay = (target - datetime.datetime.now()).total_seconds()
