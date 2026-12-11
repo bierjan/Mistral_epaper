@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 ExecStart=%h/Mistral_epaper/venv/bin/python %h/Mistral_epaper/photoframe.py
 Restart=always
-User=pi
+User=dkernkam
 
 [Install]
 WantedBy=multi-user.target
