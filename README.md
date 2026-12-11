@@ -9,8 +9,13 @@ often, and the display refreshes at 00:00 and 12:00.
 
 ```bash
 sudo apt update
-sudo apt install -y python3-pip python3-venv fuse git
-pip3 install -r requirements.txt   # installs Pillow + inky
+sudo apt install -y python3-pip python3-venv python3-full fuse3 git
+cd ~
+git clone https://github.com/bierjan/Mistral_epaper.git
+cd Mistral_epaper
+python3 -m venv venv
+./venv/bin/pip install -r requirements.txt   # Pillow, inky
+./venv/bin/pip install proton-drive-cli
 sudo raspi-config nonint do_spi 0   # enable SPI, then reboot
 ```
 
