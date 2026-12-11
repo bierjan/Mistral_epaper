@@ -9,7 +9,7 @@ import time
 from datetime import datetime as dt
 from functools import lru_cache
 
-from PIL import Image
+from PIL import Image, ImageOps
 from inky.auto import auto as auto_display
 
 try:
@@ -108,7 +108,7 @@ class Frame:
                 t0 = time.time()
                 log.info("displaying %s", path)
                 with Image.open(path) as im:
-                    img = im.convert("RGB").resize((WIDTH, HEIGHT))
+                    img = ImageOps.fit(im.convert("RGB"), (WIDTH, HEIGHT), Image.LANCZOS)
                 log.info("image loaded+resized in %.1f s", time.time() - t0)
                 self._render(img)
                 log.info("display.show() done in %.1f s", time.time() - t0)
