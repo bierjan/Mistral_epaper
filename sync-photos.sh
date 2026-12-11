@@ -11,4 +11,4 @@ mkdir -p "$DEST"
 rclone sync "gphotos:media/by-month" "$DEST" \
     --include "*.{jpg,jpeg,png}" \
     --transfers 4 --checkers 8 \
-    --log-level INFO --log-file /var/log/sync-photos.log
+    --log-level INFO --log-file "$HOME/sync-photos.log"
