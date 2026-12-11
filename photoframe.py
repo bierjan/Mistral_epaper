@@ -105,10 +105,13 @@ class Frame:
     def show(self, path):
         with self.lock:
             try:
+                t0 = time.time()
                 log.info("displaying %s", path)
                 with Image.open(path) as im:
                     img = im.convert("RGB").resize((WIDTH, HEIGHT))
+                log.info("image loaded+resized in %.1f s", time.time() - t0)
                 self._render(img)
+                log.info("display.show() done in %.1f s", time.time() - t0)
                 self.history.append(path)
                 del self.history[:-50]
                 self.recent.append(path)
