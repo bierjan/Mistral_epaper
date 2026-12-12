@@ -4,6 +4,7 @@ import glob
 import logging
 import os
 import random
+import re
 import threading
 import time
 from datetime import datetime as dt
@@ -34,6 +35,7 @@ log = logging.getLogger("photoframe")
 
 @lru_cache(maxsize=None)
 def photo_time(path):
+    # 1) EXIF DateTimeOriginal
     try:
         with Image.open(path) as im:
             taken = im.getexif().get(36867)
@@ -41,6 +43,21 @@ def photo_time(path):
                 return dt.strptime(taken, "%Y:%m:%d %H:%M:%S").timestamp()
     except Exception:
         pass
+    # 2) date embedded in the filename, e.g. IMG_20140101_031811.jpg
+    m = re.search(r"(20\d{6})[_\-]?(\d{6})?", os.path.basename(path))
+    if m:
+        try:
+            return dt.strptime(m.group(1) + (m.group(2) or "000000"), "%Y%m%d%H%M%S").timestamp()
+        except ValueError:
+            pass
+    # 3) year in a parent folder name, e.g. "Photos from 2021/2021/11/..."
+    m = re.search(r"(20\d{2})", path)
+    if m:
+        try:
+            return dt(int(m.group(1)), 1, 1).timestamp()
+        except ValueError:
+            pass
+    # 4) file mtime (last resort — wrong if files were copied without -p)
     return os.path.getmtime(path)
 
 
