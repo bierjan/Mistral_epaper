@@ -44,6 +44,9 @@ def photo_time(path):
     return os.path.getmtime(path)
 
 
+EXCLUDE_NAMES = ("screenshot", "-wa", "whatsapp", "status", "stickers")
+
+
 def list_photos():
     files = []
     for ext in ("jpg", "jpeg", "png"):
@@ -51,7 +54,10 @@ def list_photos():
             files += glob.glob(
                 os.path.join(PHOTO_DIR, "**", f"*.{variant}"), recursive=True
             )
-    return files
+    return [
+        f for f in files
+        if not any(pat in os.path.basename(f).lower() for pat in EXCLUDE_NAMES)
+    ]
 
 
 def weighted_pick(paths, exclude, max_age=None):
