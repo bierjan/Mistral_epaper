@@ -32,7 +32,7 @@ logging.basicConfig(
 log = logging.getLogger("photoframe")
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=None)
 def photo_time(path):
     try:
         with Image.open(path) as im:
@@ -121,10 +121,15 @@ class Frame:
 
     # button handlers
     def on_button_a(self):
+        t0 = time.time()
         photos = list_photos()
+        log.info("list_photos: %d photos in %.1f s", len(photos), time.time() - t0)
         if not photos:
             return log.warning("no photos found in %s", PHOTO_DIR)
-        self.show(weighted_pick(photos, set(self.recent)))
+        t1 = time.time()
+        path = weighted_pick(photos, set(self.recent))
+        log.info("picked in %.1f s", time.time() - t1)
+        self.show(path)
 
     def on_button_b(self):
         if len(self.history) > 1:
@@ -138,6 +143,7 @@ class Frame:
         if not photos:
             return log.warning("no photos found in %s", PHOTO_DIR)
         self.show(weighted_pick(photos, set(self.recent), max_age=max_age))
+        log.info("picked (age-filtered)")
 
 
 def main():
