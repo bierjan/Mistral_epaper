@@ -24,6 +24,7 @@ PHOTO_DIR = os.environ.get("PHOTO_DIR", os.path.expanduser("~/photos"))
 HALF_LIFE_DAYS = 365
 SCHEDULE_HOURS = (0, 12)
 WIDTH, HEIGHT = 640, 400
+ROTATE = 180  # degrees to rotate the image before display (0/90/180/270)
 RECENT_MEMORY = 5
 OLDER_THAN = {"C": 2 * 365.25 * 86400, "D": 4 * 365.25 * 86400}  # seconds
 
@@ -132,6 +133,8 @@ class Frame:
                 log.info("displaying %s", path)
                 with Image.open(path) as im:
                     img = ImageOps.fit(im.convert("RGB"), (WIDTH, HEIGHT), Image.LANCZOS)
+                    if ROTATE:
+                        img = img.rotate(ROTATE, expand=True)
                 log.info("image loaded+resized in %.1f s", time.time() - t0)
                 self._render(img)
                 log.info("display.show() done in %.1f s", time.time() - t0)
