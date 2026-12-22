@@ -1,12 +1,26 @@
 [Unit]
-Description=E-paper photo frame
+Description=E-paper photo frame (photos streamed from Proton Drive)
 After=network-online.target
+Wants=network-online.target
 
 [Service]
 ExecStart=/home/dkernkam/Mistral_epaper/venv/bin/python /home/dkernkam/Mistral_epaper/photoframe.py
 Restart=always
+RestartSec=30
 User=dkernkam
 Environment=HOME=/home/dkernkam
+Environment=PHOTO_SOURCE=proton
+# Sources: /photos = Photos backup timeline, /albums = all albums,
+# or a regular Drive folder like /my-files/Fotos (comma-separated):
+Environment=PROTON_PATH=/photos,/albums
+# Headless credential store for the proton-drive CLI session:
+#   pass        - recommended; needs pass + gpg set up for this user
+#   unsafe_file - plaintext session token in ~/.local/share/proton-drive-cli
+#                 (pragmatic for an appliance; protect the Pi accordingly)
+# The default 'keychain' store needs a running keyring daemon, which a
+# headless systemd service does not have.
+Environment=PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file
+# Environment=PROTON_DRIVE_CREDENTIALS_STORE=pass
 
 [Install]
 WantedBy=multi-user.target

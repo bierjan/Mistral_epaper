@@ -1,8 +1,0 @@
-[Unit]
-Description=Sync Google Photos to local folder
-After=network-online.target
-
-[Service]
-Type=oneshot
-ExecStart=/home/dkernkam/Mistral_epaper/sync-photos.sh
-User=dkernkam
