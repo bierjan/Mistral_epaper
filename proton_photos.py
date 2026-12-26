@@ -66,6 +66,10 @@ class ProtonError(RuntimeError):
     """The proton-drive CLI failed or produced unexpected output."""
 
 
+class ProtonAuthError(ProtonError):
+    """The Proton session is missing or expired; re-run `proton-drive auth login`."""
+
+
 @dataclass
 class ProtonPhoto:
     path: str       # download path: /photos/<uid> or /my-files/.../name.jpg
@@ -189,6 +193,10 @@ class ProtonDrive:
         self.timeout = int(timeout or os.environ.get("PROTON_TIMEOUT", 120))
         self._lock = threading.Lock()
         self._refresh_lock = threading.Lock()
+        # Serializes all CLI invocations: concurrent proton-drive processes
+        # refresh the session token concurrently, and Proton's refresh-token
+        # rotation then revokes the whole session ("You need to login first").
+        self._cli_lock = threading.Lock()
         self._refreshing = False
         self._photos = None      # in-memory listing
         self._fetched_at = 0.0   # when the in-memory listing was fetched
@@ -199,24 +207,29 @@ class ProtonDrive:
     def _run(self, args, timeout=None):
         cmd = self.cli + list(args)
         log.debug("running: %s", " ".join(cmd))
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True,
-                timeout=timeout or self.timeout,
-            )
-        except FileNotFoundError:
-            raise ProtonError(
-                f"proton-drive CLI not found: {self.cli[0]!r} "
-                f"(set PROTON_CLI to its full path)"
-            )
-        except subprocess.TimeoutExpired:
-            raise ProtonError(
-                f"CLI timed out after {timeout or self.timeout}s: {' '.join(args)}"
-            )
+        with self._cli_lock:
+            try:
+                proc = subprocess.run(
+                    cmd, capture_output=True, text=True,
+                    timeout=timeout or self.timeout,
+                )
+            except FileNotFoundError:
+                raise ProtonError(
+                    f"proton-drive CLI not found: {self.cli[0]!r} "
+                    f"(set PROTON_CLI to its full path)"
+                )
+            except subprocess.TimeoutExpired:
+                raise ProtonError(
+                    f"CLI timed out after {timeout or self.timeout}s: {' '.join(args)}"
+                )
         if proc.returncode != 0:
-            raise ProtonError(
-                f"CLI exited {proc.returncode}: {proc.stderr.strip()[:500]!r}"
-            )
+            stderr = proc.stderr.strip()
+            if "login first" in stderr.lower():
+                raise ProtonAuthError(
+                    "Proton session missing or expired. Re-login on the Pi: "
+                    "PROTON_DRIVE_CREDENTIALS_STORE=unsafe_file proton-drive auth login"
+                )
+            raise ProtonError(f"CLI exited {proc.returncode}: {stderr[:500]!r}")
         return proc.stdout
 
     def _run_stream(self, args, timeout=None):
@@ -354,6 +367,8 @@ class ProtonDrive:
             return False
         try:
             self.ensure_details(photo)
+        except ProtonAuthError:
+            raise  # retrying won't help; let the caller abort with a clear message
         except ProtonError:
             log.exception("could not fetch details for %s", photo.path[:60])
             return False
@@ -450,6 +465,8 @@ class ProtonDrive:
         def run():
             try:
                 self.refresh()
+            except ProtonAuthError as e:
+                log.error("photo-list refresh failed: %s", e)
             except Exception:
                 log.exception("background photo-list refresh failed")
             finally:

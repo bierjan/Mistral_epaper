@@ -28,7 +28,7 @@ except ImportError:  # no gpiod -> buttons disabled, scheduled refresh only
     gpiod = None
     BUTTON_PINS = {}
 
-from proton_photos import EXCLUDE_NAMES, ProtonDrive, cache_path_for
+from proton_photos import EXCLUDE_NAMES, ProtonAuthError, ProtonDrive, cache_path_for
 
 PHOTO_SOURCE = os.environ.get("PHOTO_SOURCE", "local")  # "local" or "proton"
 PHOTO_DIR = os.environ.get("PHOTO_DIR", os.path.expanduser("~/photos"))
@@ -251,6 +251,9 @@ class Frame:
     def _pick_and_show(self, max_age=None):
         try:
             photos = self.source.list_photos()
+        except ProtonAuthError as e:
+            log.error("%s", e)
+            return
         except Exception:
             log.exception("could not list photos")
             return
@@ -261,7 +264,12 @@ class Frame:
             photo = weighted_pick(photos, excluded, max_age=max_age)
             if photo is None:
                 break
-            if self.source.is_displayable(photo):
+            try:
+                displayable = self.source.is_displayable(photo)
+            except ProtonAuthError as e:
+                log.error("%s", e)
+                return
+            if displayable:
                 self.show(photo)
                 return
             excluded.add(photo.key)  # video/screenshot/etc — try another
